@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
+	"go.laravel.com/web"
 
 	"app/handlers/community"
 )
@@ -42,5 +43,8 @@ func Community(route *routing.Router) {
 		route.Put("/messages/{message}/pin", pins.Update).Middleware(middleware.ThrottlePerMinute(30))
 		route.Delete("/messages/{message}/pin", pins.Destroy).Middleware(middleware.ThrottlePerMinute(30))
 		route.Post("/channels/{channel}/read", community.Reads{}.Store)
+		route.Post("/channels/{channel}/voice/{action}", community.VoiceRoom{}.Store).
+			Limits(web.Limits{Body: 16 << 10}).
+			Middleware(middleware.ThrottlePerMinute(90).WithBucket("room-voice"))
 	})
 }

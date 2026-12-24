@@ -2,10 +2,17 @@ import { router } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { acquireEcho, releaseEcho } from './echo';
 import type { VoiceSignal } from './components/social/types';
+import type { RoomSignal } from './voice';
 
-export function useSocial(userId: string, onVoice?: (signal: VoiceSignal) => void) {
+type Listeners = {
+    voice?: (signal: VoiceSignal) => void;
+    room?: (signal: RoomSignal) => void;
+};
+
+export function useSocial(userId: string, listeners: Listeners) {
     const [ready, setReady] = useState(false);
-    const receive = useEffectEvent((signal: VoiceSignal) => onVoice?.(signal));
+    const receive = useEffectEvent((signal: VoiceSignal) => listeners.voice?.(signal));
+    const room = useEffectEvent((signal: RoomSignal) => listeners.room?.(signal));
     useEffect(() => {
         let disposed = false;
         let loading = false;
@@ -52,6 +59,9 @@ export function useSocial(userId: string, onVoice?: (signal: VoiceSignal) => voi
                 .listen('.social.changed', refresh)
                 .listen('.voice.signal', (signal: VoiceSignal) => {
                     if (!disposed) receive(signal);
+                })
+                .listen('.room.signal', (signal: RoomSignal) => {
+                    if (!disposed) room(signal);
                 })
                 .subscribed(() => {
                     if (!disposed) setReady(true);

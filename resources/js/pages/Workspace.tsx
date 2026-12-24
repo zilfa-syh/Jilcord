@@ -19,7 +19,7 @@ import Avatar from '../components/chat/Avatar';
 import Conversation from '../components/chat/Conversation';
 import Dialog, { MemberList, type Panel } from '../components/chat/Dialog';
 import type { WorkspaceProps } from '../components/chat/shared';
-import { useSocial } from '../useSocial';
+import { useVoiceRoom } from '../components/chat/useVoiceRoom';
 import { useRealtime } from '../useRealtime';
 import NightLake from '../components/NightLake';
 
@@ -31,7 +31,7 @@ export default function Workspace(workspace: WorkspaceProps) {
         members,
         auth: { user },
     } = workspace;
-    useSocial(user.id);
+    const voiceRoom = useVoiceRoom(user.id, channel?.id);
     const [panel, open] = useState<Panel | null>(null);
     const [invite, setInvite] = useState('');
     useEffect(() => {
@@ -218,6 +218,7 @@ export default function Workspace(workspace: WorkspaceProps) {
                                 </button>
                             </div>
                         </div>
+                        {voiceRoom}
                         <Conversation
                             key={channel.id}
                             channel={channel}

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { observeVoice, verifyVoice } from './voice';
+import { observeVoice, verifyRoom, verifyVoice } from './voice';
 
 const origin = process.env.JILCORD_E2E_ORIGIN ?? 'http://127.0.0.1:8000';
 test.skip(process.env.JILCORD_E2E !== '1', 'Requires a disposable local database and running Reverb worker');
@@ -46,15 +46,17 @@ async function post(page: Page, path: string, data: Record<string, string>) {
 }
 
 test('Two sessions synchronize messages and respect removal', async ({ browser }) => {
-    const owner = await browser.newPage();
-    const member = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await register(owner, 'Raka');
+    test.setTimeout(60000);
+    const owner = await browser.newPage({ permissions: ['microphone'] });
+    const member = await browser.newPage({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] });
+    await Promise.all([observeVoice(owner), observeVoice(member)]);
+    const ownerHandle = await register(owner, 'Raka');
     const workspace = await post(owner, '/communities', { name: 'Senja' });
     const group = new URL(workspace.url).pathname;
     const invite = await post(owner, group + '/invites', {});
     await member.goto(origin + '/login#invite=' + invite.data.token);
     await expect(member).toHaveURL(origin + '/login');
-    await register(member, 'Nara');
+    const memberHandle = await register(member, 'Nara');
     await expect(member.locator('input[name=token]')).toHaveValue(invite.data.token);
     await member.getByRole('button', { name: 'Gabung', exact: true }).click();
     await expect(member).toHaveURL(workspace.url);
@@ -97,6 +99,8 @@ test('Two sessions synchronize messages and respect removal', async ({ browser }
     await expect(owner.getByRole('article').filter({ hasText: 'Siap!' }).locator('blockquote')).toContainText(message, {
         timeout: 10000,
     });
+    await test.step('Join the channel voice room, mute and leave', () =>
+        verifyRoom(owner, member, ownerHandle, memberHandle));
     const result = await owner.evaluate(
         async (path) => (await fetch(path, { method: 'DELETE' })).status,
         group + '/members/' + memberId,
@@ -108,6 +112,7 @@ test('Two sessions synchronize messages and respect removal', async ({ browser }
     expect([403, 404]).toContain(denied.status());
     await post(owner, channel + '/messages', { client_id: randomUUID(), body: 'Setelah keluar' });
     await expect(member.locator('textarea')).toHaveCount(0, { timeout: 10000 });
+    await expect.poll(() => member.evaluate(() => window.mic?.readyState), { timeout: 10000 }).toBe('ended');
     await expect(member.getByText('Setelah keluar')).toHaveCount(0);
     await owner.close();
     await member.close();

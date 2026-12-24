@@ -3,7 +3,6 @@ package social
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -14,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/events"
+	"app/handlers/voice"
 	"app/models"
 )
 
@@ -47,7 +47,7 @@ func (VoiceSignals) Store(r *web.Request) *web.Response {
 	if f.Kind == "offer" || f.Kind == "answer" {
 		// Laravel trims the final CRLF required by WebRTC.
 		f.SDP += "\r\n"
-		if !audioSDP(f.SDP) {
+		if !voice.AudioSDP(f.SDP) {
 			return web.Invalid("sdp", "Deskripsi sesi audio tidak valid.")
 		}
 	} else if f.SDP != "" {
@@ -84,23 +84,4 @@ func (VoiceSignals) Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return web.NoContent()
-}
-
-func audioSDP(s string) bool {
-	if len(s) > 8192 || !strings.HasPrefix(s, "v=0\r\n") {
-		return false
-	}
-	audio := false
-	for line := range strings.SplitSeq(s, "\r\n") {
-		if strings.ContainsAny(line, "\x00\r\n") {
-			return false
-		}
-		if strings.HasPrefix(line, "m=") {
-			if audio || !strings.HasPrefix(line, "m=audio ") {
-				return false
-			}
-			audio = true
-		}
-	}
-	return audio
 }

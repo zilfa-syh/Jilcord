@@ -87,3 +87,20 @@ Sinyal panggilan dikirim melalui kanal privat Reverb. Audio mengalir langsung an
 Secara bawaan tidak ada server ICE eksternal. Untuk jaringan berbeda, isi `VITE_STUN_URL` dengan URL STUN tepercaya lalu mulai ulang Vite atau jalankan ulang build. Variabel Vite dapat dibaca oleh browser, jadi jangan masukkan rahasia. Jaringan yang memerlukan relay TURN belum didukung.
 
 Tes Chromium pada bagian pengujian memakai mikrofon simulasi di dua sesi terpisah. Tes memeriksa penerimaan audio dua arah, mute, dan pelepasan mikrofon setelah panggilan berakhir.
+
+## Ruang suara komunitas
+
+Setiap kanal teks memiliki ruang suara untuk **maksimal empat anggota**. Gunakan HTTPS atau localhost dan Reverb seperti pada panggilan pribadi. Jalankan migrasi dan bangun ulang aset setelah memperbarui aplikasi.
+
+```bash
+go run . migrate
+npm run build
+```
+
+Buka kanal yang sama dari dua akun anggota komunitas, masuk ke ruang suara, dan izinkan mikrofon. Periksa daftar peserta dan indikator bicara, lalu coba bisukan mikrofon dan keluar dari ruang. Berpindah kanal mengakhiri sesi suara.
+
+Izin mengikuti keanggotaan komunitas. Anggota lain di kanal dapat bergabung selama ada tempat, termasuk pengguna yang diblokir di DM. Koneksi audio langsung antarbrowser dapat memperlihatkan alamat IP kepada peserta lain. Setiap peserta membuat hingga tiga koneksi WebRTC. Pengaturan STUN dan keterbatasan TURN pada panggilan pribadi juga berlaku di sini.
+
+Browser memperbarui kehadiran setiap 8 detik. Jika tab tertutup tanpa sempat mengirim permintaan keluar, sesi kedaluwarsa setelah 30 detik sejak pembaruan terakhir. Server memeriksa keanggotaan dan sesi saat meneruskan sinyal WebRTC. Audio tidak disimpan di tabel sesi.
+
+Untuk menguji kapasitas, gunakan server lokal dengan database PostgreSQL khusus tes yang baru dimigrasikan. Jalankan `JILCORD_ROOM_CAPACITY=1 npx playwright test tests/e2e/capacity.spec.ts` secara terpisah dari tes obrolan karena skenario ini memakai kuota lima pendaftaran per menit. Tes mengirim lima permintaan masuk bersamaan, memeriksa bahwa empat diterima, lalu mencoba kembali setelah satu peserta keluar. GitHub Actions menjalankannya dengan PostgreSQL sementara.

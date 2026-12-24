@@ -1,3 +1,4 @@
+import { audioPeer, localDescription } from '../../voice';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Mic, MicOff, Phone, PhoneOff, Volume2, X } from 'lucide-react';
 import { useSocial } from '../../useSocial';
@@ -29,25 +30,6 @@ function send(call: Session, kind: VoiceSignal['kind'], sdp?: string) {
     });
 }
 
-async function localDescription(pc: RTCPeerConnection) {
-    // Send one complete SDP because the private channel does not relay incremental ICE candidates.
-    await pc.setLocalDescription();
-    if (pc.iceGatheringState !== 'complete') {
-        await new Promise<void>((resolve) => {
-            const done = () => {
-                window.clearTimeout(timeout);
-                pc.onicegatheringstatechange = null;
-                resolve();
-            };
-            const timeout = window.setTimeout(done, 8000);
-            pc.onicegatheringstatechange = () => {
-                if (pc.iceGatheringState === 'complete') done();
-            };
-        });
-    }
-    return pc.localDescription?.sdp;
-}
-
 export function useVoice({ auth, friends, conversation }: SocialProps) {
     const active = useRef<Session | null>(null);
     const audio = useRef<HTMLAudioElement>(null);
@@ -55,7 +37,7 @@ export function useVoice({ auth, friends, conversation }: SocialProps) {
     const [muted, setMuted] = useState(false);
     const [playbackBlocked, setPlaybackBlocked] = useState(false);
     const [error, setError] = useState('');
-    const ready = useSocial(auth.user.id, receive);
+    const ready = useSocial(auth.user.id, { voice: receive });
 
     function end(message = '', notify?: boolean) {
         const call = active.current;
@@ -141,8 +123,7 @@ export function useVoice({ auth, friends, conversation }: SocialProps) {
                 return;
             }
             call.stream = stream;
-            const stun = import.meta.env.VITE_STUN_URL;
-            const pc = new RTCPeerConnection({ iceServers: stun ? [{ urls: stun }] : [] });
+            const pc = audioPeer();
             call.pc = pc;
             for (const track of stream.getAudioTracks()) {
                 track.onended = () => {

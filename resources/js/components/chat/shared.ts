@@ -29,6 +29,15 @@ export type WorkspaceProps = {
     messages: Message[];
     has_more: boolean;
 };
+export class RequestError extends Error {
+    constructor(
+        public status: number,
+        message: string,
+    ) {
+        super(message);
+    }
+}
+
 export async function request<T>(url: string, method = 'GET', data?: Record<string, string>): Promise<T> {
     const token = document.cookie.match(/(?:^|; *)XSRF-TOKEN=([^;]+)/)?.[1];
     const response = await fetch(url, {
@@ -41,7 +50,8 @@ export async function request<T>(url: string, method = 'GET', data?: Record<stri
         body: data ? JSON.stringify(data) : undefined,
     });
     if (!response.ok || response.redirected)
-        throw new Error(
+        throw new RequestError(
+            response.status,
             response.status === 429
                 ? 'Terlalu banyak permintaan. Coba lagi sebentar.'
                 : 'Permintaan gagal. Periksa koneksi atau muat ulang halaman.',
