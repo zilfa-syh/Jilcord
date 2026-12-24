@@ -7,7 +7,7 @@ import Brand from '../components/Brand';
 import People, { BlockButton, type Visit } from '../components/social/People';
 import PrivateChat from '../components/social/PrivateChat';
 import { peer, stamp, type SocialProps } from '../components/social/types';
-import { useSocial } from '../useSocial';
+import { useVoice } from '../components/social/useVoice';
 
 const titles = { group: 'Buat grup', notifications: 'Notifikasi', members: 'Anggota grup' };
 const descriptions = {
@@ -25,7 +25,7 @@ export default function Social(data: SocialProps) {
         notifications,
         friends,
     } = data;
-    useSocial(user.id);
+    const voice = useVoice(data);
     const [panel, open] = useState<keyof typeof titles | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -127,6 +127,7 @@ export default function Social(data: SocialProps) {
                     <span className="hidden max-w-40 truncate font-bold md:inline">{user.name}</span>
                 </Link>
             </header>
+            {voice.bar}
             {!conversation && (
                 <nav className="flex border-b border-line p-2 md:hidden">
                     <button
@@ -230,6 +231,8 @@ export default function Social(data: SocialProps) {
                             key={conversation.id}
                             visit={visit}
                             showMembers={() => open('members')}
+                            startCall={voice.start}
+                            calling={voice.calling}
                         />
                     </section>
                 ) : (

@@ -1,5 +1,13 @@
 import type { Person } from '../chat/shared';
 
+export type VoiceSignal = {
+    conversation_id: string;
+    sender_id: string;
+    call_id: string;
+    kind: 'invite' | 'accept' | 'offer' | 'answer' | 'end';
+    sdp?: string;
+};
+
 export type Thread = {
     id: string;
     name: string;

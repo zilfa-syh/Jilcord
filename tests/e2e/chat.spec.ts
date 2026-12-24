@@ -1,9 +1,11 @@
 /// <reference types="node" />
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { observeVoice, verifyVoice } from './voice';
 
 const origin = process.env.JILCORD_E2E_ORIGIN ?? 'http://127.0.0.1:8000';
 test.skip(process.env.JILCORD_E2E !== '1', 'Requires a disposable local database and running Reverb worker');
+test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
 
 async function register(page: Page, name: string) {
     await page.goto(origin + '/register');
@@ -138,8 +140,10 @@ test('A removed message cannot persist in previously loaded history', async ({ p
 });
 
 test('Friends can start a private conversation and stop new messages by blocking', async ({ browser }) => {
-    const sender = await browser.newPage();
-    const recipient = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    test.setTimeout(60000);
+    const sender = await browser.newPage({ permissions: ['microphone'] });
+    const recipient = await browser.newPage({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] });
+    await Promise.all([observeVoice(sender), observeVoice(recipient)]);
     const senderName = await register(sender, 'Dara');
     const recipientName = await register(recipient, 'Bayu');
     await Promise.all(
@@ -168,6 +172,7 @@ test('Friends can start a private conversation and stop new messages by blocking
     await compose.fill('Hanya untuk Bayu');
     await compose.press('Enter');
     await expect(recipient.getByText('Hanya untuk Bayu', { exact: true })).toBeVisible({ timeout: 10000 });
+    await test.step('Call, mute and hang up in a DM', () => verifyVoice(sender, recipient));
     expect(await recipient.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
     await test.step('Read one notification and then all without losing the active chat or draft', async () => {
         // Stay above the bottom of the chat so the incoming reply is not automatically read.

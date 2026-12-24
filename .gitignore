@@ -24,3 +24,5 @@ Thumbs.db
 
 /test-results/
 /playwright-report/
+
+.env.postgres

@@ -63,3 +63,27 @@ Kanal komunitas mendukung balasan, delapan reaksi dan hingga 50 sematan per kana
 Di **Teman dan pesan**, buka ikon lonceng. Tandai satu notifikasi atau pilih **Tandai semua dibaca**. Panel dan percakapan aktif tetap terbuka. Tindakan massal mencakup semua notifikasi akun, termasuk yang lebih lama dari 50 entri yang ditampilkan. Menandai notifikasi tidak mengubah status baca pesan di percakapan.
 
 Panel mengirim `POST /notifications/{notification}/read` untuk satu entri atau `POST /notifications/read` untuk semuanya. Dengan header `Accept: application/json`, permintaan yang berhasil mengembalikan HTTP 204, termasuk saat diulang. ID yang tidak ditemukan atau milik akun lain menghasilkan HTTP 404. Perubahan status dikirim sebagai sinyal `social.changed` ke kanal privat pemilik.
+
+## PostgreSQL 17 di Codespaces
+
+Jalankan `bash postgres.sh` setelah instalasi. Skrip ini memerlukan Docker Compose dan OpenSSL. Skrip menyiapkan PostgreSQL lokal di 127.0.0.1, membuat kredensial acak di `.env.postgres` saat pertama kali dijalankan, menunggu database siap, lalu menjalankan migrasi. Bila port 5432 sudah dipakai, gunakan `JILCORD_PG_PORT=55432 bash postgres.sh` saat pertama kali menyiapkan database.
+
+Untuk menjalankan semua proses pengembangan dengan PostgreSQL di satu terminal:
+
+```bash
+bash postgres.sh npm run dev
+```
+
+Jalankan Reverb di terminal kedua dengan `bash postgres.sh go run . reverb:start --host 127.0.0.1`. Untuk menjalankan tes, gunakan `bash postgres.sh go test -count=1 ./...`. Agar permanen, salin baris DATABASE_URL dari `.env.postgres` ke `.env` lokal menggantikan baris SQLite. Simpan kedua berkas itu secara privat. Peralihan database tidak memindahkan akun atau isi obrolan dari SQLite.
+
+Hentikan database dengan `docker compose --env-file .env.postgres stop postgres`. Volume data tetap tersimpan. Pertahankan `.env.postgres` selama volume dipakai. Skrip ini khusus pengembangan lokal.
+
+## Panggilan suara pribadi
+
+Gunakan HTTPS atau localhost, aktifkan Reverb sesuai bagian instalasi, lalu buka **Teman dan pesan** di dua akun yang sudah berteman. Buka DM dan pilih **Mulai panggilan suara**. Penerima harus berada di halaman sosial untuk menerima undangan. Pilih **Terima panggilan**, lalu izinkan mikrofon pada kedua perangkat. Setelah terhubung, tombol mikrofon mengatur mute. Mengakhiri panggilan atau berpindah percakapan melepaskan mikrofon.
+
+Sinyal panggilan dikirim melalui kanal privat Reverb. Audio mengalir langsung antarbrowser melalui WebRTC. Koneksi langsung dapat memperlihatkan alamat IP kepada lawan bicara. Gunakan satu tab per akun. Panggilan grup dan video belum tersedia.
+
+Secara bawaan tidak ada server ICE eksternal. Untuk jaringan berbeda, isi `VITE_STUN_URL` dengan URL STUN tepercaya lalu mulai ulang Vite atau jalankan ulang build. Variabel Vite dapat dibaca oleh browser, jadi jangan masukkan rahasia. Jaringan yang memerlukan relay TURN belum didukung.
+
+Tes Chromium pada bagian pengujian memakai mikrofon simulasi di dua sesi terpisah. Tes memeriksa penerimaan audio dua arah, mute, dan pelepasan mikrofon setelah panggilan berakhir.

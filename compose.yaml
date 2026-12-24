@@ -1,0 +1,18 @@
+services:
+    postgres:
+        image: postgres:17-alpine
+        environment:
+            POSTGRES_DB: jilcord
+            POSTGRES_USER: jilcord
+            POSTGRES_PASSWORD: ${JILCORD_PG_PASSWORD:?Run bash postgres.sh first}
+        ports:
+            - '127.0.0.1:${JILCORD_PG_PORT:-5432}:5432'
+        volumes:
+            - pgdata:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U jilcord -d jilcord']
+            interval: 2s
+            timeout: 3s
+            retries: 20
+volumes:
+    pgdata:

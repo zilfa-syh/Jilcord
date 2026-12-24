@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
+	"go.laravel.com/web"
 )
 
 func Social(route *routing.Router) {
@@ -22,6 +23,7 @@ func Social(route *routing.Router) {
 		r.Get("/conversations/{conversation}/messages", social.Messages{}.Index)
 		r.Post("/conversations/{conversation}/messages", social.Messages{}.Store).Middleware(middleware.ThrottlePerMinute(60).WithBucket("direct-messages"))
 		r.Post("/conversations/{conversation}/read", social.Reads{}.Store)
+		r.Post("/conversations/{conversation}/voice", social.VoiceSignals{}.Store).Limits(web.Limits{Body: 16 << 10}).Middleware(middleware.ThrottlePerMinute(60).WithBucket("voice-signals"))
 		r.Post("/notifications/read", social.Notifications{}.Store)
 		r.Post("/notifications/{notification}/read", social.Notifications{}.Store)
 	})
