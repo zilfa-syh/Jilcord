@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="id">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#0d1117">
+        <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Cpath fill=%27%2345e0b7%27 d=%27M3 35V18Q3 3 20 3T37 18T20 34L12 32Z%27/%3E%3Cpath fill=%27none%27 stroke=%27%230d1117%27 stroke-width=%274%27 d=%27M13 17v5M25 17v5%27/%3E%3C/svg%3E">
+        {{viteReactRefresh}}
+        {{vite "resources/js/app.tsx" (print "resources/js/pages/" .Component ".tsx")}}
+        {{.Head}}
+    </head>
+    <body class="antialiased">
+        {{.Body}}
+    </body>
+</html>

@@ -1,2 +1,0 @@
-# Jilcord
-Discord versi Jilpa

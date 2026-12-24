@@ -1,0 +1,93 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+@source '../js';
+@source not '../../storage';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+    --color-ink: #0d1117;
+    --color-panel: #141b23;
+    --color-raised: #1c2631;
+    --color-line: #29333e;
+    --color-mint: #51e5bd;
+    --color-coral: #ff907e;
+    --color-muted: #a4b1c2;
+}
+@layer base {
+    html {
+        color-scheme: dark;
+        background: var(--color-ink);
+        color: #f5f8fa;
+    }
+    body {
+        @apply text-sm font-medium;
+    }
+    ::selection {
+        @apply bg-mint text-ink;
+    }
+    :focus-visible {
+        @apply outline-2 outline-mint outline-offset-4;
+    }
+    button:not(:disabled),
+    summary {
+        cursor: pointer;
+    }
+    button:disabled {
+        @apply cursor-wait opacity-60;
+    }
+    button,
+    a {
+        @apply transition-colors;
+    }
+    input,
+    textarea,
+    select {
+        @apply accent-mint;
+    }
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: #3e505d transparent;
+    }
+}
+@layer components {
+    .field {
+        @apply block w-full rounded-xl border border-[#303b47] bg-panel py-3 px-4 text-base outline-none transition-colors placeholder:text-[#8292a4] focus:border-mint focus:ring-3 focus:ring-mint/10 aria-invalid:border-coral md:text-sm;
+    }
+    .primary,
+    .secondary,
+    .danger {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 font-bold transition-colors;
+    }
+    .primary {
+        @apply bg-mint text-[#092922] hover:bg-[#84f1d2];
+    }
+    .secondary {
+        @apply bg-raised text-white hover:bg-line;
+    }
+    .danger {
+        @apply bg-coral text-ink hover:bg-[#ffc1b3];
+    }
+    .textlink {
+        @apply text-mint font-semibold hover:underline underline-offset-4;
+    }
+    .icon {
+        @apply inline-grid shrink-0 place-items-center size-9 rounded-lg text-muted hover:bg-white/8 hover:text-white;
+    }
+    .hint {
+        @apply text-muted leading-relaxed;
+    }
+    .eyebrow {
+        @apply text-[11px] font-extrabold uppercase tracking-widest text-muted;
+    }
+    .menu-row {
+        @apply flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-raised;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0s !important;
+        animation-duration: 0s !important;
+    }
+}
