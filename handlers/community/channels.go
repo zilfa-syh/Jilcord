@@ -99,6 +99,9 @@ func (Channels) Destroy(r *web.Request) *web.Response {
 		if err := audit(ctx, cid, models.CurrentUser(r).ID, "channel.deleted", ch); err != nil {
 			return web.Fail(err)
 		}
+		if err := closeMediaRooms(ctx, c, ch); err != nil {
+			return web.Fail(err)
+		}
 		return web.Redirect(communityURL(cid)).WithStatus(303)
 	})
 }

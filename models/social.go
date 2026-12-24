@@ -7,6 +7,8 @@ import (
 	"go.laravel.com/db"
 )
 
+const GroupMemberLimit = 10
+
 // Serialize contact changes and message delivery in the same order, even for
 // competing group sends and blocks involving overlapping sets of accounts.
 func LockParticipants(ctx context.Context, ids []int64) error {

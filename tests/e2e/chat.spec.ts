@@ -1,55 +1,19 @@
 /// <reference types="node" />
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { observeVoice, verifyRoom, verifyVoice } from './voice';
 
-const origin = process.env.JILCORD_E2E_ORIGIN ?? 'http://127.0.0.1:8000';
+import { origin, post, register } from './browser';
+
 test.skip(process.env.JILCORD_E2E !== '1', 'Requires a disposable local database and running Reverb worker');
 test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
-
-async function register(page: Page, name: string) {
-    await page.goto(origin + '/register');
-    const handle = name.toLowerCase() + randomUUID().slice(0, 8);
-    const password = randomUUID();
-    for (const [field, value] of Object.entries({
-        name,
-        username: handle,
-        email: handle + '@example.test',
-        password,
-        password_confirmation: password,
-    })) {
-        await page.locator(`input[name="${field}"]`).fill(value);
-    }
-    await page.locator('form button[type=submit]').click();
-    await expect(page).toHaveURL(origin + '/app');
-    return handle;
-}
-
-async function post(page: Page, path: string, data: Record<string, string>) {
-    const response = await page.evaluate(
-        async ({ path, data }) => {
-            const res = await fetch(path, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify(data),
-            });
-            return {
-                status: res.status,
-                url: res.url,
-                data: res.headers.get('content-type')?.includes('application/json') ? await res.json() : null,
-            };
-        },
-        { path, data },
-    );
-    expect(response.status).toBeLessThan(300);
-    return response;
-}
 
 test('Two sessions synchronize messages and respect removal', async ({ browser }) => {
     test.setTimeout(60000);
     const owner = await browser.newPage({ permissions: ['microphone'] });
     const member = await browser.newPage({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] });
-    await Promise.all([observeVoice(owner), observeVoice(member)]);
+    const relayOnly = process.env.JILCORD_TEST_FORCE_RELAY === '1';
+    await Promise.all([observeVoice(owner, relayOnly), observeVoice(member, relayOnly)]);
     const ownerHandle = await register(owner, 'Raka');
     const workspace = await post(owner, '/communities', { name: 'Senja' });
     const group = new URL(workspace.url).pathname;
@@ -72,6 +36,22 @@ test('Two sessions synchronize messages and respect removal', async ({ browser }
     const composer = owner.locator('textarea').last();
     await expect(composer).toBeVisible();
     await expect(member.locator('textarea').last()).toBeVisible();
+    await test.step('Filter channels without changing the open channel', async () => {
+        const search = owner.getByRole('textbox', { name: 'Cari kanal' });
+        const active = owner.locator(`a[href="${channel}"][aria-current="page"]`);
+        await search.fill('kanal-yang-tidak-ada');
+        await expect(owner.getByText('Kanal tidak ditemukan.', { exact: true })).toBeVisible();
+        await expect(active).toHaveCount(0);
+        await expect(owner).toHaveURL(origin + channel);
+        await expect(composer).toBeVisible();
+        await search.press('Escape');
+        await expect(search).toHaveValue('');
+        await search.fill(String(props.channel.name).toUpperCase());
+        await expect(active).toBeVisible();
+        await owner.getByRole('button', { name: 'Hapus pencarian kanal' }).click();
+        await expect(search).toHaveValue('');
+        await expect(active).toBeVisible();
+    });
     const payload = { client_id: randomUUID(), body: 'Satu pesan untuk beberapa percobaan' };
     const retries = await Promise.all(Array.from({ length: 4 }, () => post(owner, channel + '/messages', payload)));
     expect(new Set(retries.map((r) => r.data.message.id)).size).toBe(1);
@@ -100,7 +80,7 @@ test('Two sessions synchronize messages and respect removal', async ({ browser }
         timeout: 10000,
     });
     await test.step('Join the channel voice room, mute and leave', () =>
-        verifyRoom(owner, member, ownerHandle, memberHandle));
+        verifyRoom(owner, member, ownerHandle, memberHandle, relayOnly));
     const result = await owner.evaluate(
         async (path) => (await fetch(path, { method: 'DELETE' })).status,
         group + '/members/' + memberId,
@@ -147,8 +127,13 @@ test('A removed message cannot persist in previously loaded history', async ({ p
 test('Friends can start a private conversation and stop new messages by blocking', async ({ browser }) => {
     test.setTimeout(60000);
     const sender = await browser.newPage({ permissions: ['microphone'] });
-    const recipient = await browser.newPage({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] });
-    await Promise.all([observeVoice(sender), observeVoice(recipient)]);
+    const recipientContext = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        permissions: ['microphone'],
+    });
+    const recipient = await recipientContext.newPage();
+    const relayOnly = process.env.JILCORD_TEST_FORCE_RELAY === '1';
+    await Promise.all([observeVoice(sender, relayOnly), observeVoice(recipient, relayOnly)]);
     const senderName = await register(sender, 'Dara');
     const recipientName = await register(recipient, 'Bayu');
     await Promise.all(
@@ -177,7 +162,56 @@ test('Friends can start a private conversation and stop new messages by blocking
     await compose.fill('Hanya untuk Bayu');
     await compose.press('Enter');
     await expect(recipient.getByText('Hanya untuk Bayu', { exact: true })).toBeVisible({ timeout: 10000 });
-    await test.step('Call, mute and hang up in a DM', () => verifyVoice(sender, recipient));
+    await test.step('Find an active conversation by username and clear the search', async () => {
+        const search = sender.getByRole('textbox', { name: 'Cari percakapan' });
+        const active = sender.locator(`a[href="${new URL(thread).pathname}"][aria-current="page"]`);
+        await search.fill('percakapan-yang-tidak-ada');
+        await expect(sender.getByText('Percakapan tidak ditemukan.', { exact: true })).toBeVisible();
+        await expect(sender).toHaveURL(thread);
+        await expect(compose).toBeVisible();
+        await search.fill('@' + recipientName.toUpperCase());
+        await expect(active).toBeVisible();
+        await sender.getByRole('button', { name: 'Hapus pencarian percakapan' }).click();
+        await expect(search).toHaveValue('');
+        await expect(active).toBeVisible();
+    });
+    await test.step('Call, mute and hang up in a DM', () => verifyVoice(sender, recipient, { relayOnly }));
+    await test.step('Recover a missed invite in the workspace and exchange audio', async () => {
+        await recipient.goto('about:blank');
+        const invited = sender.waitForResponse(
+            (response) => response.url().endsWith('/voice') && response.request().postDataJSON()?.kind === 'invite',
+        );
+        await verifyVoice(sender, recipient, {
+            relayOnly,
+            onInvite: async () => {
+                expect((await invited).status()).toBe(204);
+                const recovered = recipient.waitForResponse(
+                    (response) => response.url().endsWith('/voice/incoming') && response.ok(),
+                );
+                await recipient.goto(origin + '/app');
+                const invites = await (await recovered).json();
+                expect(invites).toEqual([
+                    expect.objectContaining({ sender: expect.objectContaining({ name: 'Dara' }) }),
+                ]);
+                await expect(recipient.getByText('@' + senderName, { exact: true })).toBeVisible();
+            },
+        });
+        await recipient.goto(thread);
+    });
+    await test.step('A denied microphone ends the call and shows recovery guidance', async () => {
+        await recipient.evaluate(() => {
+            const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+            navigator.mediaDevices.getUserMedia = async () => {
+                navigator.mediaDevices.getUserMedia = capture;
+                throw new DOMException('Microphone permission denied', 'NotAllowedError');
+            };
+        });
+        await sender.getByRole('button', { name: 'Mulai panggilan suara' }).click();
+        await recipient.getByRole('button', { name: 'Terima panggilan' }).click();
+        await expect(recipient.getByText(/Akses mikrofon ditolak/)).toBeVisible();
+        await expect(sender.getByRole('button', { name: 'Akhiri panggilan' })).toHaveCount(0);
+        expect(await recipient.evaluate(() => window.mic)).toBeUndefined();
+    });
     expect(await recipient.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
     await test.step('Read one notification and then all without losing the active chat or draft', async () => {
         // Stay above the bottom of the chat so the incoming reply is not automatically read.
@@ -205,12 +239,27 @@ test('Friends can start a private conversation and stop new messages by blocking
         await expect(sender).toHaveURL(thread);
         await expect(compose).toHaveValue('Draf balasan');
     });
-    await recipient.goto(origin + '/social');
-    recipient.once('dialog', (d) => d.accept());
-    await recipient.getByLabel('Blokir @' + senderName, { exact: true }).click();
+    await test.step('Blocking ends an active Workspace call and prevents new messages', async () => {
+        await recipient.goto(origin + '/app');
+        await verifyVoice(sender, recipient, {
+            relayOnly,
+            endCall: async () => {
+                const settings = await recipientContext.newPage();
+                try {
+                    await settings.goto(origin + '/social');
+                    settings.once('dialog', (dialog) => dialog.accept());
+                    await settings.getByLabel('Blokir @' + senderName, { exact: true }).click();
+                    await expect(settings.getByLabel('Buka blokir @' + senderName, { exact: true })).toBeVisible();
+                } finally {
+                    await settings.close();
+                }
+            },
+        });
+        await recipient.goto(origin + '/social');
+    });
     await expect(recipient.getByLabel('Buka blokir @' + senderName, { exact: true })).toBeVisible();
     await expect(compose).not.toBeVisible({ timeout: 10000 });
     await expect(sender.getByText('Hanya untuk Bayu', { exact: true })).toBeVisible();
     await sender.close();
-    await recipient.close();
+    await recipientContext.close();
 });

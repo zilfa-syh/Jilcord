@@ -19,6 +19,7 @@ export type Message = {
 export type WorkspaceProps = {
     unread_social: number;
     pins: Message[];
+    media_enabled: boolean;
     auth: { user: Person };
     community: Community | null;
     communities: { id: string; name: string }[];
@@ -38,10 +39,16 @@ export class RequestError extends Error {
     }
 }
 
-export async function request<T>(url: string, method = 'GET', data?: Record<string, string>): Promise<T> {
+export async function request<T>(
+    url: string,
+    method = 'GET',
+    data?: Record<string, unknown>,
+    signal?: AbortSignal,
+): Promise<T> {
     const token = document.cookie.match(/(?:^|; *)XSRF-TOKEN=([^;]+)/)?.[1];
     const response = await fetch(url, {
         method,
+        signal,
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',

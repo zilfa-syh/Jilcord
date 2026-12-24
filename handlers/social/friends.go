@@ -10,6 +10,7 @@ import (
 
 	"app/events"
 	"app/models"
+	"app/services"
 )
 
 type Friends struct{}
@@ -97,6 +98,9 @@ func (Friends) Destroy(r *web.Request) *web.Response {
 		if _, err := db.SelectOne[int64](ctx, "delete from friendships where first_id=? and second_id=? returning requester_id", min(uid, other), max(uid, other)); err != nil {
 			return err
 		}
+		if err := dismissVoiceInvites(ctx, uid, other); err != nil {
+			return err
+		}
 		_, err := db.Exec(ctx, `delete from social_notifications where kind in ('request','accepted') and
     ((user_id=? and actor_id=?) or (user_id=? and actor_id=?))`, uid, other, other, uid)
 		return err
@@ -109,15 +113,53 @@ func (Blocks) Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return changeContact(r, other, func(ctx context.Context, uid, other int64) error {
-		if _, err := db.Exec(ctx, `insert into user_blocks(user_id,blocked_id) values(?,?) on conflict do nothing`, uid, other); err != nil {
+		_, err := db.SelectOne[int64](ctx, `insert into user_blocks(user_id,blocked_id) values(?,?)
+			on conflict do nothing returning user_id`, uid, other)
+		added := !db.IsNotFound(err)
+		if added && err != nil {
 			return err
 		}
 		if _, err := db.Exec(ctx, "delete from friendships where first_id=? and second_id=?", min(uid, other), max(uid, other)); err != nil {
 			return err
 		}
-		_, err := db.Exec(ctx, `delete from social_notifications where (user_id=? and actor_id=?) or (user_id=? and actor_id=?)`, uid, other, other, uid)
-		return err
+		if _, err := db.Exec(ctx, `delete from social_notifications where (user_id=? and actor_id=?) or (user_id=? and actor_id=?)`, uid, other, other, uid); err != nil {
+			return err
+		}
+		if !added {
+			return nil
+		}
+		if err := dismissVoiceInvites(ctx, uid, other); err != nil {
+			return err
+		}
+		return closeBlockedGroupRooms(ctx, uid, other)
 	})
+}
+
+func closeBlockedGroupRooms(ctx context.Context, uid, other int64) error {
+	rooms, err := db.Select[struct {
+		ID         int64
+		MediaEpoch int64
+	}](ctx, `update conversations set media_epoch=media_epoch+1
+		where direct_key is null and id in (
+			select a.conversation_id from conversation_members a
+			join conversation_members b on b.conversation_id=a.conversation_id
+			where a.user_id=? and b.user_id=?
+		) returning id, media_epoch`, uid, other)
+	if err != nil {
+		return err
+	}
+	media := services.From(ctx).Media
+	if media == nil {
+		return nil
+	}
+	names := make([]string, 0, len(rooms))
+	for _, room := range rooms {
+		names = append(names, services.GroupMediaRoom(room.ID, room.MediaEpoch-1))
+	}
+	if err := media.CloseRooms(ctx, names); err != nil {
+		return &web.Error{Status: 503, Err: err}
+	}
+	return nil
 }
 
 func (Blocks) Destroy(r *web.Request) *web.Response {

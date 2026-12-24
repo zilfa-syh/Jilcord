@@ -70,6 +70,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		user = inertia.Props{"id": u.AuthIdentifier(), "name": u.Name, "username": u.Username, "email": u.Email, "bio": u.Bio, "email_verified_at": u.EmailVerifiedAt}
 	}
 	return inertia.Props{
+		"media_enabled": services.From(r).Media != nil,
 		"unread_social": inertia.Lazy(func(ctx context.Context) (int, error) {
 			u := models.CurrentUser(r)
 			if u == nil {

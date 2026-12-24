@@ -3,6 +3,9 @@ import { ArrowLeft, Bell, Check, MessagesSquare, Plus, RefreshCcw, UsersRound, X
 import { useEffect, useState, useRef } from 'react';
 import Avatar from '../components/chat/Avatar';
 import { request } from '../components/chat/shared';
+import MediaDock from '../components/MediaDock';
+import UserDock from '../components/UserDock';
+import SidebarSearch from '../components/SidebarSearch';
 import Brand from '../components/Brand';
 import People, { BlockButton, type Visit } from '../components/social/People';
 import PrivateChat from '../components/social/PrivateChat';
@@ -25,7 +28,16 @@ export default function Social(data: SocialProps) {
         notifications,
         friends,
     } = data;
-    const voice = useVoice(data);
+    const [inMediaRoom, setInMediaRoom] = useState(false);
+    const voice = useVoice({ user, conversation, friends, inMediaRoom });
+    const [query, setQuery] = useState('');
+    const search = query.trim().toLocaleLowerCase('id');
+    const matchingThreads = conversations.filter((thread) => {
+        const other = peer(thread, user.id);
+        return [thread.name, other?.username, other && '@' + other.username].some((value) =>
+            value?.toLocaleLowerCase('id').includes(search),
+        );
+    });
     const [panel, open] = useState<keyof typeof titles | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -118,16 +130,7 @@ export default function Social(data: SocialProps) {
                         </span>
                     )}
                 </button>
-                <Link
-                    href="/profile"
-                    className="flex items-center gap-3 rounded-xl p-1.5 hover:bg-raised"
-                    aria-label="Profil saya"
-                >
-                    <Avatar person={user} />
-                    <span className="hidden max-w-40 truncate font-bold md:inline">{user.name}</span>
-                </Link>
             </header>
-            {voice.bar}
             {!conversation && (
                 <nav className="flex border-b border-line p-2 md:hidden">
                     <button
@@ -150,93 +153,121 @@ export default function Social(data: SocialProps) {
                 </nav>
             )}
             {!panel && alert}
-            <div className="flex min-h-0 flex-1">
-                <aside
-                    className={
-                        'w-full shrink-0 overflow-y-auto border-r border-line bg-panel p-3 md:block md:w-64 lg:w-72 ' +
-                        (!inbox || conversation ? 'hidden' : '')
-                    }
-                >
-                    <Link
-                        href="/social"
-                        aria-current={!conversation ? 'page' : undefined}
+            <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+                <aside className="contents md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-line md:bg-panel lg:w-72">
+                    <div
                         className={
-                            'menu-row hidden py-3 font-bold md:flex ' + (!conversation ? 'bg-mint/10 text-mint' : '')
+                            'min-h-0 flex-1 overflow-y-auto bg-panel p-3 md:block ' +
+                            (!inbox || conversation ? 'hidden' : '')
                         }
                     >
-                        <UsersRound size={18} />
-                        Teman
-                        {data.incoming.length > 0 && (
-                            <span className="ml-auto rounded-full bg-coral px-2 text-xs leading-5 text-ink">
-                                {data.incoming.length}
-                            </span>
-                        )}
-                    </Link>
-                    <div className="mb-3 flex items-center justify-between gap-2 px-2 md:mt-6">
-                        <h2 className="eyebrow">Percakapan</h2>
-                        <button
-                            className="inline-flex items-center gap-1 rounded-lg p-2 text-xs font-bold text-mint hover:bg-raised"
-                            onClick={() => open('group')}
+                        <Link
+                            href="/social"
+                            aria-current={!conversation ? 'page' : undefined}
+                            className={
+                                'menu-row hidden py-3 font-bold md:flex ' +
+                                (!conversation ? 'bg-mint/10 text-mint' : '')
+                            }
                         >
-                            <Plus size={15} />
-                            Buat grup
-                        </button>
-                    </div>
-                    {!conversations.length && (
-                        <div className="px-3 py-5 text-center">
-                            <MessagesSquare className="mx-auto mb-4 text-muted" />
-                            <p className="font-bold">Belum ada percakapan</p>
-                            <p className="hint mt-2 text-xs">Kirim pesan dari daftar teman atau buat grup baru.</p>
-                        </div>
-                    )}
-                    {conversations.map((thread) => {
-                        const other = peer(thread, user.id);
-                        const active = thread.id === conversation?.id;
-                        return (
-                            <Link
-                                key={thread.id}
-                                href={'/social/' + thread.id}
-                                aria-current={active ? 'page' : undefined}
-                                className={'menu-row mb-1 ' + (active ? 'bg-raised text-mint' : '')}
+                            <UsersRound size={18} />
+                            Teman
+                            {data.incoming.length > 0 && (
+                                <span className="ml-auto rounded-full bg-coral px-2 text-xs leading-5 text-ink">
+                                    {data.incoming.length}
+                                </span>
+                            )}
+                        </Link>
+                        <div className="mb-3 flex items-center justify-between gap-2 px-2 md:mt-6">
+                            <h2 className="eyebrow">Percakapan</h2>
+                            <button
+                                className="inline-flex items-center gap-1 rounded-lg p-2 text-xs font-bold text-mint hover:bg-raised"
+                                onClick={() => open('group')}
                             >
-                                {other ? (
-                                    <Avatar person={other} />
-                                ) : (
-                                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-mint/10 text-mint">
-                                        <UsersRound size={18} />
-                                    </span>
-                                )}
-                                <div className="min-w-0">
-                                    <p className="truncate font-bold">{thread.name}</p>
-                                    <p className="mt-0.5 truncate text-xs text-muted">
-                                        {other ? '@' + other.username : thread.members.length + ' anggota'}
-                                    </p>
-                                </div>
-                                {thread.unread && (
-                                    <span
-                                        role="img"
-                                        aria-label="Belum dibaca"
-                                        className="ml-auto size-2 shrink-0 rounded-full bg-coral"
-                                    />
-                                )}
-                            </Link>
-                        );
-                    })}
+                                <Plus size={15} />
+                                Buat grup
+                            </button>
+                        </div>
+                        {conversations.length > 0 && (
+                            <SidebarSearch label="Cari percakapan" value={query} change={setQuery} />
+                        )}
+                        {!conversations.length && (
+                            <div className="px-3 py-5 text-center">
+                                <MessagesSquare className="mx-auto mb-4 text-muted" />
+                                <p className="font-bold">Belum ada percakapan</p>
+                                <p className="hint mt-2 text-xs">Kirim pesan dari daftar teman atau buat grup baru.</p>
+                            </div>
+                        )}
+                        {conversations.length > 0 && matchingThreads.length === 0 && (
+                            <p role="status" className="px-2 py-4 text-sm text-muted">
+                                Percakapan tidak ditemukan.
+                            </p>
+                        )}
+                        {matchingThreads.map((thread) => {
+                            const other = peer(thread, user.id);
+                            const active = thread.id === conversation?.id;
+                            return (
+                                <Link
+                                    key={thread.id}
+                                    href={'/social/' + thread.id}
+                                    aria-current={active ? 'page' : undefined}
+                                    className={'menu-row mb-1 ' + (active ? 'bg-raised text-mint' : '')}
+                                >
+                                    {other ? (
+                                        <Avatar person={other} />
+                                    ) : (
+                                        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-mint/10 text-mint">
+                                            <UsersRound size={18} />
+                                        </span>
+                                    )}
+                                    <div className="min-w-0">
+                                        <p className="truncate font-bold">{thread.name}</p>
+                                        <p className="mt-0.5 truncate text-xs text-muted">
+                                            {other ? '@' + other.username : thread.members.length + ' anggota'}
+                                        </p>
+                                    </div>
+                                    {thread.unread && (
+                                        <span
+                                            role="img"
+                                            aria-label="Belum dibaca"
+                                            className="ml-auto size-2 shrink-0 rounded-full bg-coral"
+                                        />
+                                    )}
+                                </Link>
+                            );
+                        })}
+                    </div>
+                    <UserDock user={user} status={voice.ready ? 'connected' : 'offline'}>
+                        {voice.controls}
+                        {voice.notificationSettings}
+                        {data.media_enabled && conversation?.group && (
+                            <MediaDock
+                                key={user.id + ':' + conversation.id}
+                                endpoint={'/conversations/' + conversation.id + '/media'}
+                                label={conversation.name}
+                                capacity={conversation.members.length}
+                                disabled={voice.calling}
+                                onSessionChange={setInMediaRoom}
+                            />
+                        )}
+                        {!data.media_enabled && conversation?.group && (
+                            <p className="px-2 py-1.5 text-xs text-muted">
+                                Ruang suara grup belum tersedia di server ini.
+                            </p>
+                        )}
+                    </UserDock>
                 </aside>
                 {conversation ? (
-                    <section className="flex min-w-0 flex-1 flex-col">
+                    <section className="flex min-h-0 min-w-0 flex-1 flex-col">
                         <PrivateChat
                             data={data}
                             thread={conversation}
                             key={conversation.id}
                             visit={visit}
                             showMembers={() => open('members')}
-                            startCall={voice.start}
-                            calling={voice.calling}
                         />
                     </section>
                 ) : (
-                    <section className={'min-w-0 flex-1 overflow-y-auto md:block ' + (inbox ? 'hidden' : '')}>
+                    <section className={'min-h-0 min-w-0 flex-1 overflow-y-auto md:block ' + (inbox ? 'hidden' : '')}>
                         <People data={data} visit={visit} />
                     </section>
                 )}

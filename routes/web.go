@@ -1,11 +1,16 @@
 package routes
 
 import (
-	"app/models"
+	"net/http"
+
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
-	"net/http"
+
+	"app/handlers/voice"
+	"app/models"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -17,6 +22,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	})
 	realtime(route, cfg)
 	Identity(route)
+	route.Get("/voice/ice", voice.ICE).Middleware(auth.Authenticate{}, middleware.ThrottlePerMinute(30))
 	Community(route)
 	Social(route)
 	route.Fallback(func(*web.Request) *web.Response { return web.Abort(http.StatusNotFound) })

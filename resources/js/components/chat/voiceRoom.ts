@@ -1,4 +1,5 @@
 import { audioPeer, localDescription, type RoomSignal } from '../../voice';
+import { microphoneError } from '../../voiceDevices';
 import { request, RequestError, type Person } from './shared';
 
 type Participant = Person & { session_id: string };
@@ -9,6 +10,7 @@ export type Seat = Participant & { stream?: MediaStream; failed?: boolean };
 export class VoiceRoom {
     private readonly id = crypto.randomUUID();
     private readonly peers = new Map<string, Peer>();
+    private readonly negotiating = new Set<string>();
     private roster: Participant[] = [];
     private stream?: MediaStream;
     private closed = false;
@@ -49,8 +51,10 @@ export class VoiceRoom {
                 stream.getTracks().forEach((track) => track.stop());
                 return;
             }
+            const microphone = stream.getAudioTracks()[0];
+            if (!microphone) throw new DOMException('Mikrofon tidak ditemukan.', 'NotFoundError');
             this.stream = stream;
-            stream.getAudioTracks()[0].onended = () => this.failed('Mikrofon terputus.');
+            microphone.onended = () => this.failed('Mikrofon terputus.');
             this.deadline(Date.now());
             this.joined = this.post<Roster>('join');
             const { participants } = await this.joined;
@@ -70,12 +74,7 @@ export class VoiceRoom {
             if (this.closed) return;
             if (error instanceof RequestError && error.status === 409)
                 this.failed('Ruang penuh atau kamu sudah bergabung di tab lain.');
-            else
-                this.failed(
-                    this.stream
-                        ? 'Gagal bergabung. Periksa koneksi dan izin kanal.'
-                        : 'Periksa izin mikrofon dan coba lagi.',
-                );
+            else this.failed(this.stream ? 'Gagal bergabung. Periksa koneksi dan izin kanal.' : microphoneError(error));
         }
     }
 
@@ -149,9 +148,15 @@ export class VoiceRoom {
     }
 
     private async negotiate(remote: string, offer?: string) {
-        if (this.closed || !this.stream || this.peers.has(remote)) return;
+        const stream = this.stream;
+        if (this.closed || !stream || this.peers.has(remote) || this.negotiating.has(remote)) return;
+        this.negotiating.add(remote);
         try {
-            const pc = audioPeer();
+            const pc = await audioPeer();
+            if (this.closed || !this.roster.some((person) => person.session_id === remote)) {
+                pc.close();
+                return;
+            }
             const peer: Peer = { pc, started: Date.now() };
             this.peers.set(remote, peer);
             pc.ontrack = ({ track }) => {
@@ -162,10 +167,10 @@ export class VoiceRoom {
             pc.onconnectionstatechange = () => {
                 if (pc.connectionState === 'failed') this.disconnect(remote);
             };
-            for (const track of this.stream.getAudioTracks()) pc.addTrack(track, this.stream);
+            for (const track of stream.getAudioTracks()) pc.addTrack(track, stream);
             if (offer) await pc.setRemoteDescription({ type: 'offer', sdp: offer });
             const sdp = await localDescription(pc);
-            if (!this.closed && this.peers.has(remote))
+            if (!this.closed && this.peers.get(remote) === peer && pc.connectionState !== 'closed')
                 await this.post('signal', { target_session: remote, kind: offer ? 'answer' : 'offer', sdp });
         } catch {
             if (this.closed) return;
@@ -173,6 +178,8 @@ export class VoiceRoom {
                 return this.failed('Periksa konfigurasi suara dan coba lagi.');
             this.disconnect(remote);
             await this.pulse();
+        } finally {
+            this.negotiating.delete(remote);
         }
     }
 

@@ -26,3 +26,5 @@ Thumbs.db
 /playwright-report/
 
 .env.postgres
+
+.env.media

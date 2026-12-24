@@ -108,6 +108,9 @@ func remove(r *web.Request, ban bool) *web.Response {
 		if err := events.CommunityChanged(ctx, cid, c.AccessEpoch+1); err != nil {
 			return web.Fail(err)
 		}
+		if err := closeMediaRooms(ctx, c); err != nil {
+			return web.Fail(err)
+		}
 		if uid == target {
 			return web.Redirect("/app").WithStatus(303)
 		}

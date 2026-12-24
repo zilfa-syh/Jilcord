@@ -1,12 +1,18 @@
 import type { Person } from '../chat/shared';
 
-export type VoiceSignal = {
+type CallSignal = {
     conversation_id: string;
     sender_id: string;
     call_id: string;
-    kind: 'invite' | 'accept' | 'offer' | 'answer' | 'end';
-    sdp?: string;
 };
+
+export type VoiceInvite = CallSignal & { kind: 'invite'; sender: Person; expires_at: string };
+
+export type VoiceSignal =
+    | VoiceInvite
+    | (CallSignal & { kind: 'accept' | 'end' })
+    | (CallSignal & { kind: 'offer' | 'answer'; sdp: string })
+    | (CallSignal & { kind: 'candidate'; candidate: RTCIceCandidateInit });
 
 export type Thread = {
     id: string;
@@ -35,6 +41,7 @@ export type Notice = {
 };
 
 export type SocialProps = {
+    media_enabled: boolean;
     auth: { user: Person };
     friends: Person[];
     incoming: Person[];

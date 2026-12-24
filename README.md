@@ -14,18 +14,18 @@ Jilcord adalah aplikasi komunikasi komunitas berbasis web. Anggota dapat berdisk
 | Komunitas | Kanal, undangan, peran pemilik dan admin, pengelolaan anggota, serta pemblokiran akses komunitas |
 | Obrolan | Pesan real-time, balasan, reaksi, sematan, edit, hapus, indikator mengetik, dan status baca |
 | Sosial | Pertemanan, pesan langsung (DM), grup pribadi hingga 10 orang, blokir pengguna, dan notifikasi |
-| Suara | Panggilan pribadi antarteman dan ruang suara hingga 4 orang per kanal, dengan daftar peserta, indikator bicara, dan kontrol mikrofon |
+| Suara dan video | Panggilan suara pribadi antarteman dan ruang suara hingga 4 orang per kanal. LiveKit opsional menambahkan kamera, berbagi layar, dan ruang media grup pribadi. |
 
 ## Teknologi
 
-- **Backend** — Go 1.27 dan Laravel for Go v0.5.0.
+- **Backend** — Go 1.27.5 dan Laravel for Go v0.5.0.
 - **Frontend** — Inertia v3, React 19, TypeScript, Tailwind CSS 4, dan Vite+.
 - **Data** — SQLite untuk instalasi sederhana atau PostgreSQL 17 melalui Docker Compose.
-- **Komunikasi** — Laravel Echo dan Reverb untuk WebSocket. WebRTC mengirim audio langsung antarbrowser.
+- **Komunikasi** — Laravel Echo dan Reverb untuk WebSocket, WebRTC untuk suara antarbrowser, serta LiveKit opsional untuk media kanal dan grup.
 
 ## Instalasi
 
-Siapkan Git, Go 1.27, Node.js 24, npm, dan OpenSSL untuk membuat kunci Reverb. Perintah di bawah menggunakan Bash. Untuk PostgreSQL lokal, siapkan juga Docker Compose.
+Siapkan Git, Go 1.27.5 atau terbaru, Node.js 24, npm, dan OpenSSL untuk membuat kunci Reverb. Perintah di bawah menggunakan Bash. Untuk PostgreSQL lokal, siapkan juga Docker Compose.
 
 ### 1. Unduh proyek dan pasang dependensi
 
@@ -106,13 +106,13 @@ Saat mengembangkan UI, gunakan `npm run dev` untuk menjalankan server aplikasi, 
 1. Daftarkan dua akun di profil browser terpisah. Pada konfigurasi lokal, email verifikasi muncul di log worker. Rahasiakan tautan yang tercantum di log.
 2. Buat komunitas dengan akun pertama dan gunakan undangannya untuk bergabung dari akun kedua.
 3. Buka kanal yang sama, kirim pesan, lalu masuk ke ruang suara dan izinkan mikrofon.
-4. Untuk panggilan pribadi, buka **Teman dan pesan** di kedua akun, tambahkan teman melalui nama pengguna, terima permintaannya, lalu pilih ikon telepon di DM.
+4. Untuk panggilan pribadi, tambahkan teman melalui nama pengguna, terima permintaannya, lalu pilih ikon telepon di DM. Undangan tampil saat penerima membuka komunitas atau **Teman dan pesan**.
 
 ### Batasan suara dan privasi
 
 Panggilan memerlukan HTTPS atau localhost. Koneksi WebRTC langsung dapat memperlihatkan alamat IP kepada peserta lain. Pemblokiran di DM tidak mencegah anggota komunitas bergabung ke ruang suara yang sama.
 
-Untuk mencoba koneksi antarjaringan, isi `VITE_STUN_URL` dengan URL STUN tepercaya dan bangun ulang frontend. Relay TURN, video, dan berbagi layar belum tersedia. Jaringan yang membatasi koneksi langsung dapat menghalangi panggilan.
+Untuk suara antarjaringan, siapkan relay TURN yang bisa dijangkau kedua perangkat. STUN membantu menemukan koneksi langsung yang memungkinkan. Untuk kamera dan berbagi layar di kanal atau grup pribadi, gunakan LiveKit. Lihat [konfigurasi suara antarjaringan](docs/pengembangan.md#suara-antarjaringan) dan [panduan LiveKit](docs/pengembangan.md#media-dengan-livekit).
 
 ## Pengujian
 

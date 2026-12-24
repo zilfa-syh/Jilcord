@@ -7,6 +7,8 @@ import (
 	"go.laravel.com/db"
 )
 
+const ChannelVoiceCapacity = 4
+
 type Community struct {
 	ID          int64  `json:"id,string"`
 	OwnerID     int64  `json:"-"`

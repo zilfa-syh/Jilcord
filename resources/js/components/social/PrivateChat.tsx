@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { ArrowLeft, SendHorizontal, UsersRound, ArrowDown, Phone } from 'lucide-react';
+import { ArrowLeft, SendHorizontal, UsersRound, ArrowDown } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { request } from '../chat/shared';
 import Avatar from '../chat/Avatar';
@@ -17,15 +17,11 @@ export default function PrivateChat({
     thread,
     visit,
     showMembers,
-    startCall,
-    calling,
 }: {
     data: SocialProps;
     thread: Thread;
     visit: Visit;
     showMembers: () => void;
-    startCall: () => void;
-    calling: boolean;
 }) {
     const self = data.auth.user.id;
     const person = peer(thread, self);
@@ -127,17 +123,6 @@ export default function PrivateChat({
                         {person ? '@' + person.username : thread.members.length + ' anggota'}
                     </p>
                 </div>
-                {person && thread.can_send && (
-                    <button
-                        className="icon hover:text-mint"
-                        title="Mulai panggilan suara. Lawan bicara dapat melihat alamat IP-mu saat terhubung."
-                        aria-label="Mulai panggilan suara"
-                        disabled={calling}
-                        onClick={startCall}
-                    >
-                        <Phone size={17} />
-                    </button>
-                )}
                 {person ? (
                     <BlockButton user={person} blocked={data.blocks.some((p) => p.id === person.id)} visit={visit} />
                 ) : (

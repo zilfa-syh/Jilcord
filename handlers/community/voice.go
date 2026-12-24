@@ -14,6 +14,7 @@ import (
 	"app/events"
 	"app/handlers/voice"
 	"app/models"
+	"app/services"
 )
 
 type VoiceRoom struct{}
@@ -67,6 +68,9 @@ func (VoiceRoom) Store(r *web.Request) *web.Response {
 		}
 	default:
 		return web.Abort(404)
+	}
+	if action != "leave" && services.From(r).Media != nil {
+		return web.Abort(409)
 	}
 
 	uid := models.CurrentUser(r).ID
@@ -127,7 +131,7 @@ func joinRoom(ctx context.Context, ch, member int64, session string, now time.Ti
 	if err != nil {
 		return err
 	}
-	if count >= 4 {
+	if count >= models.ChannelVoiceCapacity {
 		return web.Abort(409).Cause()
 	}
 	_, err = db.Exec(ctx, "insert into voice_sessions(channel_id,member_id,session_id,expires_at) values(?,?,?,?)", ch, member, session, now.Add(roomLease))

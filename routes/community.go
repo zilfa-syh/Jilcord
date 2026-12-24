@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/community"
+	"app/handlers/media"
 )
 
 func Community(route *routing.Router) {
@@ -43,6 +44,7 @@ func Community(route *routing.Router) {
 		route.Put("/messages/{message}/pin", pins.Update).Middleware(middleware.ThrottlePerMinute(30))
 		route.Delete("/messages/{message}/pin", pins.Destroy).Middleware(middleware.ThrottlePerMinute(30))
 		route.Post("/channels/{channel}/read", community.Reads{}.Store)
+		route.Post("/channels/{channel}/media", media.Store).Limits(web.Limits{Body: 1024}).Middleware(middleware.ThrottlePerMinute(30).WithBucket("media-tokens"))
 		route.Post("/channels/{channel}/voice/{action}", community.VoiceRoom{}.Store).
 			Limits(web.Limits{Body: 16 << 10}).
 			Middleware(middleware.ThrottlePerMinute(90).WithBucket("room-voice"))

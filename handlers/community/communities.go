@@ -77,6 +77,9 @@ func Destroy(r *web.Request) *web.Response {
 		if c.OwnerID != models.CurrentUser(r).ID {
 			return web.Abort(403)
 		}
+		if err := closeMediaRooms(ctx, c); err != nil {
+			return web.Fail(err)
+		}
 		if _, err := db.Exec(ctx, "delete from communities where id=?", cid); err != nil {
 			return web.Fail(err)
 		}

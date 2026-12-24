@@ -24,7 +24,7 @@ type conversationForm struct {
 }
 
 func (f *conversationForm) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Name, rule.Max(64)), rule.Field(&f.Members, rule.Required, rule.Max(9)))
+	return validation.For(f, rule.Field(&f.Name, rule.Max(64)), rule.Field(&f.Members, rule.Required, rule.Max(models.GroupMemberLimit-1)))
 }
 
 func (Conversations) Store(r *web.Request) *web.Response {
@@ -41,7 +41,7 @@ func (Conversations) Store(r *web.Request) *web.Response {
 		}
 		ids = append(ids, id)
 	}
-	if len(ids) < 2 || len(ids) > 10 {
+	if len(ids) < 2 || len(ids) > models.GroupMemberLimit {
 		return web.Invalid("members", "Pilih 1 sampai 9 teman.")
 	}
 	name := strings.TrimSpace(f.Name)

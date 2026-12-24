@@ -1,6 +1,6 @@
 # Menjalankan Jilcord
 
-Gunakan Go 1.27 dan Node.js 24. Jalankan semua perintah dari direktori proyek.
+Gunakan Go 1.27.5 atau terbaru dan Node.js 24. Jalankan semua perintah dari direktori proyek.
 
 ## Instalasi baru
 
@@ -80,17 +80,31 @@ Hentikan database dengan `docker compose --env-file .env.postgres stop postgres`
 
 ## Panggilan suara pribadi
 
-Gunakan HTTPS atau localhost, aktifkan Reverb sesuai bagian instalasi, lalu buka **Teman dan pesan** di dua akun yang sudah berteman. Buka DM dan pilih **Mulai panggilan suara**. Penerima harus berada di halaman sosial untuk menerima undangan. Pilih **Terima panggilan**, lalu izinkan mikrofon pada kedua perangkat. Setelah terhubung, tombol mikrofon mengatur mute. Mengakhiri panggilan atau berpindah percakapan melepaskan mikrofon.
+Gunakan HTTPS atau localhost dan aktifkan Reverb sesuai bagian instalasi. Dari DM teman, pilih **Mulai panggilan suara**. Undangan tampil di komunitas atau **Teman dan pesan** selama panggilan masih menunggu jawaban. Pilih **Terima panggilan**, lalu izinkan mikrofon pada kedua perangkat. Setelah terhubung, tombol mikrofon mengatur mute.
 
-Sinyal panggilan dikirim melalui kanal privat Reverb. Audio mengalir langsung antarbrowser melalui WebRTC. Koneksi langsung dapat memperlihatkan alamat IP kepada lawan bicara. Gunakan satu tab per akun. Panggilan grup dan video belum tersedia.
+Gunakan **Aktifkan notifikasi panggilan** untuk mengizinkan pemberitahuan desktop pada browser yang mendukungnya. Pemberitahuan desktop ditampilkan jika tab Jilcord masih terbuka di latar belakang.
 
-Secara bawaan tidak ada server ICE eksternal. Untuk jaringan berbeda, isi `VITE_STUN_URL` dengan URL STUN tepercaya lalu mulai ulang Vite atau jalankan ulang build. Variabel Vite dapat dibaca oleh browser, jadi jangan masukkan rahasia. Jaringan yang memerlukan relay TURN belum didukung.
+Sinyal panggilan pribadi dikirim melalui kanal privat Reverb. Undangan yang terlewat dapat dimuat ulang selama 30 detik dan hanya dapat diterima oleh satu tab. Audio WebRTC memakai jalur langsung atau relay TURN sesuai konektivitas. Jalur langsung dapat memperlihatkan alamat IP kepada lawan bicara.
+
+## Suara antarjaringan
+
+Untuk panggilan DM dan ruang suara kanal WebRTC, Jilcord dapat memberikan konfigurasi ICE kepada pengguna yang sudah masuk. Isi `STUN_URLS` dan `TURN_URLS` sebagai daftar URL yang dipisahkan koma. Relay TURN diperlukan jika jaringan peserta memblokir jalur langsung. Contoh konfigurasi server Jilcord:
+
+```dotenv
+STUN_URLS=stun:relay.example.com:3478
+TURN_URLS=turn:relay.example.com:3478?transport=udp,turns:relay.example.com:5349?transport=tcp
+TURN_AUTH_SECRET=<rahasia-yang-sama-dengan-server-TURN>
+```
+
+Pada coturn, gunakan `use-auth-secret` dengan `static-auth-secret` yang sama. Jilcord memberikan kredensial relay sementara setelah login. Simpan rahasia di server dan mulai ulang Jilcord setelah mengubahnya. Konfigurasi lama `VITE_STUN_URL` masih berfungsi untuk STUN jika `STUN_URLS` kosong. Pastikan DNS, port listener, dan rentang port relay dapat dijangkau perangkat peserta. Untuk teman yang mengakses Jilcord lewat Codespaces, gunakan relay publik dengan autentikasi. Port aplikasi Codespaces hanya meneruskan lalu lintas web. [Dokumentasi coturn](https://github.com/coturn/coturn/wiki/turnserver)
+
+Grup pribadi memakai LiveKit dan pengaturan ICE/TURN milik LiveKit. Jika URL LiveKit memakai loopback, hanya browser di mesin yang sama yang dapat mengaksesnya. Untuk grup lintas jaringan, gunakan URL LiveKit publik yang aman dan siapkan jalur medianya.
 
 Tes Chromium pada bagian pengujian memakai mikrofon simulasi di dua sesi terpisah. Tes memeriksa penerimaan audio dua arah, mute, dan pelepasan mikrofon setelah panggilan berakhir.
 
 ## Ruang suara komunitas
 
-Setiap kanal teks memiliki ruang suara untuk **maksimal empat anggota**. Gunakan HTTPS atau localhost dan Reverb seperti pada panggilan pribadi. Jalankan migrasi dan bangun ulang aset setelah memperbarui aplikasi.
+Tanpa LiveKit, setiap kanal teks memiliki ruang suara WebRTC langsung untuk **maksimal empat anggota**. Gunakan HTTPS atau localhost dan Reverb seperti pada panggilan pribadi. Jalankan migrasi dan bangun ulang aset setelah memperbarui aplikasi.
 
 ```bash
 go run . migrate
@@ -104,3 +118,27 @@ Izin mengikuti keanggotaan komunitas. Anggota lain di kanal dapat bergabung sela
 Browser memperbarui kehadiran setiap 8 detik. Jika tab tertutup tanpa sempat mengirim permintaan keluar, sesi kedaluwarsa setelah 30 detik sejak pembaruan terakhir. Server memeriksa keanggotaan dan sesi saat meneruskan sinyal WebRTC. Audio tidak disimpan di tabel sesi.
 
 Untuk menguji kapasitas, gunakan server lokal dengan database PostgreSQL khusus tes yang baru dimigrasikan. Jalankan `JILCORD_ROOM_CAPACITY=1 npx playwright test tests/e2e/capacity.spec.ts` secara terpisah dari tes obrolan karena skenario ini memakai kuota lima pendaftaran per menit. Tes mengirim lima permintaan masuk bersamaan, memeriksa bahwa empat diterima, lalu mencoba kembali setelah satu peserta keluar. GitHub Actions menjalankannya dengan PostgreSQL sementara.
+
+## Media dengan LiveKit
+
+Untuk pengembangan, jalankan LiveKit dan browser di mesin yang sama. Siapkan Docker Compose dan OpenSSL, lalu jalankan migrasi dan bangun aset seperti biasa.
+
+```bash
+go run . migrate
+npm run build
+bash media.sh go run .
+```
+
+Skrip membuat kredensial lokal di `.env.media`, menyalakan kontainer LiveKit, dan meneruskan konfigurasi tersebut ke server Jilcord. Jalankan worker dan Reverb di terminal terpisah seperti biasa. Buka aplikasi melalui `http://127.0.0.1:8000`. Dari kanal atau grup pribadi, masuk ke ruang media dari panel akun. Kamera dan berbagi layar dapat dinyalakan setelah bergabung. Berbagi layar mengirim video tanpa audio sistem. DM tetap memakai jalur panggilan suara WebRTC langsung.
+
+Compose memakai port loopback untuk sinyal dan media. Gunakan instans LiveKit tersendiri untuk tiap database Jilcord karena nama ruang berasal dari ID di database. Untuk akses jarak jauh, atur `LIVEKIT_URL` ke alamat `wss://` yang dapat dijangkau browser dan server Jilcord, lalu siapkan jalur WebRTC untuk peserta. Penerusan port aplikasi saja belum cukup. Atur `LIVEKIT_API_KEY` dan `LIVEKIT_API_SECRET` pada server. Pertahankan `room.auto_create: false` agar token yang masih berlaku tidak dapat membuka kembali ruang yang ditutup setelah perubahan akses. Lihat [panduan deployment LiveKit](https://docs.livekit.io/transport/self-hosting/deployment/).
+
+Saat keanggotaan kanal dicabut atau pemblokiran memengaruhi grup pribadi, Jilcord menutup ruang lama. Peserta yang masih memiliki akses dapat bergabung kembali. Jika LiveKit gagal menutup ruang, perubahan akses dibatalkan dan permintaan mengembalikan HTTP 503. Pencabutan sesi akun dari perangkat lain menghentikan penerbitan token baru untuk sesi tersebut, sementara koneksi media yang sudah aktif dapat berlanjut. Hentikan sesi media aktif sebelum mengganti atau menonaktifkan konfigurasi LiveKit.
+
+Dengan LiveKit aktif pada server Jilcord yang menggunakan database sementara, jalankan tes media Chromium berikut.
+
+```bash
+JILCORD_MEDIA_E2E=1 npx playwright test tests/e2e/media.spec.ts
+```
+
+Untuk menghentikan LiveKit lokal, jalankan `docker compose -p jilcord-media -f compose.media.yaml --env-file .env.media stop`.

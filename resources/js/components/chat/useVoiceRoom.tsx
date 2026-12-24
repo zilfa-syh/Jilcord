@@ -5,6 +5,7 @@ import { VoiceRoom, type Seat } from './voiceRoom';
 
 function Participant({ seat, self, muted }: { seat: Seat; self: boolean; muted: boolean }) {
     const player = useRef<HTMLAudioElement>(null);
+    const meter = useRef<AudioContext | null>(null);
     const [speaking, setSpeaking] = useState(false);
     const [blocked, setBlocked] = useState(false);
     const stream = seat.stream;
@@ -13,21 +14,30 @@ function Participant({ seat, self, muted }: { seat: Seat; self: boolean; muted: 
         const audio = player.current;
         if (audio) {
             audio.srcObject = stream;
-            void audio.play().catch(() => setBlocked(true));
+            void audio.play().catch(() => {
+                if (audio.srcObject === stream) setBlocked(true);
+            });
         }
-        const context = new AudioContext();
-        const analyser = context.createAnalyser();
-        context.createMediaStreamSource(stream).connect(analyser);
-        analyser.fftSize = 512;
-        const samples = new Uint8Array(analyser.fftSize);
-        const monitor = window.setInterval(() => {
-            analyser.getByteTimeDomainData(samples);
-            setSpeaking(samples.some((value) => Math.abs(value - 128) > 8));
-        }, 160);
+        let monitor: number | undefined;
+        try {
+            const context = new AudioContext();
+            meter.current = context;
+            const analyser = context.createAnalyser();
+            context.createMediaStreamSource(stream).connect(analyser);
+            analyser.fftSize = 512;
+            const samples = new Uint8Array(analyser.fftSize);
+            monitor = window.setInterval(() => {
+                analyser.getByteTimeDomainData(samples);
+                setSpeaking(samples.some((value) => Math.abs(value - 128) > 8));
+            }, 160);
+        } catch {
+            // Audio playback works without the optional speaking meter.
+        }
         return () => {
             if (audio) audio.srcObject = null;
             window.clearInterval(monitor);
-            void context.close();
+            void meter.current?.close().catch(() => {});
+            meter.current = null;
         };
     }, [stream]);
 
@@ -43,7 +53,7 @@ function Participant({ seat, self, muted }: { seat: Seat; self: boolean; muted: 
               : 'Terhubung';
     return (
         <li className="flex min-w-0 items-center gap-1.5" title={seat.name + ' · ' + state}>
-            {!self && <audio ref={player} autoPlay />}
+            {!self && <audio ref={player} autoPlay onPlaying={() => setBlocked(false)} />}
             <span
                 role="img"
                 aria-label={state}
@@ -57,12 +67,13 @@ function Participant({ seat, self, muted }: { seat: Seat; self: boolean; muted: 
                 <button
                     className="icon"
                     aria-label={'Putar suara ' + seat.username}
-                    onClick={() =>
+                    onClick={() => {
+                        void meter.current?.resume().catch(() => {});
                         void player.current
                             ?.play()
                             .then(() => setBlocked(false))
-                            .catch(() => {})
-                    }
+                            .catch(() => {});
+                    }}
                 >
                     <Volume2 size={16} />
                 </button>
@@ -71,7 +82,11 @@ function Participant({ seat, self, muted }: { seat: Seat; self: boolean; muted: 
     );
 }
 
-export function useVoiceRoom(userId: string, channel?: string) {
+export function useVoiceRoom(
+    userId: string,
+    channel?: string,
+    { disabled = false, onSessionChange }: { disabled?: boolean; onSessionChange?: (active: boolean) => void } = {},
+) {
     const room = useRef<VoiceRoom | null>(null);
     const [seats, setSeats] = useState<Seat[] | null>(null);
     const [muted, setMuted] = useState(false);
@@ -79,6 +94,7 @@ export function useVoiceRoom(userId: string, channel?: string) {
     const ready = useSocial(userId, { room: (signal) => void room.current?.receive(signal) });
 
     function leave(message = '') {
+        if (room.current) onSessionChange?.(false);
         room.current?.close();
         room.current = null;
         setSeats(null);
@@ -103,30 +119,25 @@ export function useVoiceRoom(userId: string, channel?: string) {
     }, [ready]);
 
     function join() {
-        if (!channel || room.current) return;
+        if (!channel || room.current || disabled) return;
         if (!ready) return setError('Sambungan langsung belum tersedia. Coba lagi sebentar.');
-        if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection || !window.AudioContext)
+        if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection)
             return setError('Gunakan HTTPS atau localhost dan peramban yang mendukung WebRTC.');
         setError('');
         setSeats([]);
         room.current = new VoiceRoom(channel, setSeats, leave);
+        onSessionChange?.(true);
         void room.current.join();
     }
 
     return (
-        <section
-            aria-label="Ruang suara"
-            className="shrink-0 border-b border-line bg-panel px-3 py-1.5 text-xs md:px-6"
-        >
+        <section aria-label="Ruang suara" className="rounded-xl border border-line bg-panel px-2 py-1.5 text-xs">
             {seats ? (
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2">
                     <span role="status" className="font-bold text-mint">
                         {seats.length ? seats.length + '/4' : 'Bergabung…'}
                     </span>
-                    <ul
-                        aria-label="Peserta ruang suara"
-                        className="grid min-w-0 flex-1 grid-cols-2 gap-2 lg:grid-cols-4"
-                    >
+                    <ul aria-label="Peserta ruang suara" className="order-last grid w-full grid-cols-2 gap-2">
                         {seats.map((seat) => (
                             <Participant
                                 key={seat.session_id}
@@ -137,7 +148,7 @@ export function useVoiceRoom(userId: string, channel?: string) {
                         ))}
                     </ul>
                     <button
-                        className="icon"
+                        className="icon ml-auto"
                         disabled={!seats.length}
                         title={muted ? 'Aktifkan mikrofon' : 'Bisukan mikrofon'}
                         aria-label={muted ? 'Aktifkan mikrofon' : 'Bisukan mikrofon'}
@@ -158,17 +169,20 @@ export function useVoiceRoom(userId: string, channel?: string) {
                     </button>
                 </div>
             ) : (
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2">
                     <button
                         className="flex min-h-9 shrink-0 items-center gap-2 rounded-lg bg-mint/10 px-2 font-bold text-mint hover:bg-mint/20"
                         aria-label="Gabung ruang suara"
+                        disabled={disabled}
                         onClick={join}
                     >
                         <Headphones size={16} />
                         <span>Gabung suara</span>
                     </button>
                     <p className="text-muted">
-                        Maks. 4 orang. Peserta, termasuk akun yang diblokir, dapat melihat IP-mu.
+                        {disabled
+                            ? 'Akhiri panggilan pribadi untuk bergabung.'
+                            : 'Maks. 4 orang. Peserta, termasuk akun yang diblokir, dapat melihat IP-mu.'}
                     </p>
                 </div>
             )}

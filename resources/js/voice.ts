@@ -1,3 +1,5 @@
+import { request } from './components/chat/shared';
+
 export type RoomSignal = {
     channel_id: string;
     sender_id: string;
@@ -7,9 +9,22 @@ export type RoomSignal = {
     sdp: string;
 };
 
-export function audioPeer() {
+export async function audioPeer() {
+    let iceServers: RTCIceServer[] = [];
+    try {
+        const ice = await request<{ iceServers: RTCIceServer[] }>(
+            '/voice/ice',
+            'GET',
+            undefined,
+            AbortSignal.timeout(2500),
+        );
+        iceServers = ice.iceServers;
+    } catch {
+        // Local peers can still connect if credentials are temporarily unavailable.
+    }
     const stun = import.meta.env.VITE_STUN_URL;
-    return new RTCPeerConnection({ iceServers: stun ? [{ urls: stun }] : [] });
+    if (stun && !iceServers.some((server) => !server.credential)) iceServers.push({ urls: stun });
+    return new RTCPeerConnection({ iceServers });
 }
 
 export async function localDescription(pc: RTCPeerConnection) {
