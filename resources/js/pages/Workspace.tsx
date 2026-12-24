@@ -9,6 +9,7 @@ import {
     MessagesSquare,
     Plus,
     RefreshCcw,
+    Search,
     Settings2,
     Ticket,
     UserRoundPlus,
@@ -356,6 +357,15 @@ export default function Workspace(workspace: WorkspaceProps) {
                                 </p>
                             )}
                             <div className="ml-auto flex shrink-0 items-center">
+                                <button
+                                    aria-label="Cari pesan"
+                                    aria-haspopup="dialog"
+                                    title="Cari pesan"
+                                    className="icon"
+                                    onClick={() => open('search')}
+                                >
+                                    <Search size={18} aria-hidden />
+                                </button>
                                 {manage && (
                                     <button aria-label="Pengaturan kanal" className="icon" onClick={() => open('edit')}>
                                         <Settings2 size={18} />

@@ -37,3 +37,11 @@ Baseline Git `fd41b0f` pada `main`. Saat sesi dimulai, perubahan lokal mencakup 
 **Berikutnya.** Telusuri siklus langganan Reverb saat komunitas berganti cepat. Halaman Teman dan pesan serta pengaturan akun masih memakai desain sebelumnya. Pengujian perangkat fisik dan integrasi media lintas jaringan masih terbuka.
 
 **Regresi tersimpan.** `tests/e2e/workspace.spec.ts` menguji fokus setelah Escape, perpindahan komunitas, menu ponsel, tautan langsung ke percakapan dan persistensi draf. Pada revisi akhir, suite chat lulus 3/3 dan tes workspace lulus 1/1. Jalankan keduanya sesuai instruksi database sementara di panduan pengembangan. Review defensif pada diff UI tidak menemukan masalah tingkat tinggi atau kritis. Build berhasil dengan peringatan ukuran chunk LiveKit.
+
+## Pencarian pesan kanal · 24 Desember 2026
+
+Milestone UI sebelumnya tersedia di origin/main pada commit `2923c41`. Pengembangan berikutnya menambahkan pencarian riwayat dari kanal aktif. Hasil menggunakan data server sehingga pesan lama dapat ditemukan meski belum dimuat di layar. Akses mengikuti keanggotaan komunitas.
+
+**Implementasi.** Tombol **Cari pesan** di header kanal menerima 2–120 karakter. Hasil menampilkan pengirim, waktu, dan isi dari maksimal 30 pesan terbaru yang cocok. Pengguna dapat mencari tanpa kehilangan draf. Endpoint `GET /channels/{channel}/messages/search?q=...` memeriksa keanggotaan, mengecualikan pesan terhapus, dan membatasi permintaan hingga 30 per menit. Kueri terparameterisasi mencocokkan karakter persen dan garis bawah secara literal. Instalasi tidak memerlukan migrasi.
+
+**Verifikasi.** Tes fitur mencakup pengunjung, nonanggota, pencabutan akses, batas panjang masukan, isolasi kanal, isi setelah edit/hapus, urutan dan batas hasil. Tes Playwright workspace pada SQLite sementara lulus untuk pencarian di ponsel, hasil kosong, pemulihan fokus, dan draf. Review defensif perubahan tidak menemukan masalah tingkat tinggi atau kritis. TypeScript, lint dan build produksi lulus. Performa pencarian pada volume produksi belum diukur.

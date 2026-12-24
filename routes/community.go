@@ -34,6 +34,7 @@ func Community(route *routing.Router) {
 		route.Delete("/communities/{community}/bans/{user}", bans.Destroy)
 		messages := community.Messages{}
 		route.Get("/channels/{channel}/messages", messages.Index)
+		route.Get("/channels/{channel}/messages/search", community.MessageSearch{}.Index).Middleware(middleware.ThrottlePerMinute(30).WithBucket("message-search"))
 		route.Post("/channels/{channel}/messages", messages.Store).Middleware(middleware.ThrottlePerMinute(60))
 		route.Patch("/messages/{message}", messages.Update).Middleware(middleware.ThrottlePerMinute(60))
 		route.Delete("/messages/{message}", messages.Destroy).Middleware(middleware.ThrottlePerMinute(60))

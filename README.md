@@ -12,7 +12,7 @@ Jilcord adalah aplikasi komunikasi komunitas berbasis web. Anggota dapat berdisk
 | --- | --- |
 | Akun | Pendaftaran, verifikasi email, pemulihan kata sandi, dan pengaturan profil |
 | Komunitas | Kanal, undangan, peran pemilik dan admin, pengelolaan anggota, serta pemblokiran akses komunitas |
-| Obrolan | Pesan real-time, balasan, reaksi, sematan, edit, hapus, indikator mengetik, dan status baca |
+| Obrolan | Pesan real-time, pencarian riwayat per kanal, balasan, reaksi, sematan, edit, hapus, indikator mengetik, dan status baca |
 | Sosial | Pertemanan, pesan langsung (DM), grup pribadi hingga 10 orang, blokir pengguna, dan notifikasi |
 | Suara dan video | Panggilan suara pribadi antarteman dan ruang suara hingga 4 orang per kanal. LiveKit opsional menambahkan kamera, berbagi layar, dan ruang media grup pribadi. |
 

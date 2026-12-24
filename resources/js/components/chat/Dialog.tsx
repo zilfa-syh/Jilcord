@@ -3,9 +3,20 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Plus, Ticket, X } from 'lucide-react';
 import { Field, Submit } from '../Fields';
 import Avatar from './Avatar';
+import MessageSearch from './MessageSearch';
 import { request, type Member, type WorkspaceProps } from './shared';
 
-export type Panel = 'switch' | 'create' | 'join' | 'invite' | 'channel' | 'edit' | 'settings' | 'members' | Member;
+export type Panel =
+    | 'switch'
+    | 'create'
+    | 'join'
+    | 'invite'
+    | 'channel'
+    | 'edit'
+    | 'settings'
+    | 'members'
+    | 'search'
+    | Member;
 const titles = {
     switch: 'Komunitas',
     create: 'Buat komunitas',
@@ -15,6 +26,7 @@ const titles = {
     edit: 'Pengaturan kanal',
     settings: 'Pengaturan komunitas',
     members: 'Anggota',
+    search: 'Cari pesan',
 };
 type Props = {
     invite?: string;
@@ -151,6 +163,7 @@ export default function Dialog({ invite, panel, open, workspace, online }: Props
         const dialog = ref.current;
         const trigger = document.activeElement;
         dialog?.showModal();
+        dialog?.querySelector<HTMLInputElement>('input[type="search"]')?.focus({ preventScroll: true });
         return () => {
             dialog?.close();
             if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
@@ -206,6 +219,8 @@ export default function Dialog({ invite, panel, open, workspace, online }: Props
                         </button>
                     </div>
                 </>
+            ) : panel === 'search' ? (
+                channel && <MessageSearch key={channel.id} channel={channel} />
             ) : panel === 'invite' ? (
                 <Invite path={communityPath} />
             ) : panel === 'members' ? (
