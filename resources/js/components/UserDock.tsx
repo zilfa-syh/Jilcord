@@ -8,10 +8,12 @@ export default function UserDock({
     user,
     status,
     children,
+    hideMobileProfile = false,
 }: {
     user: Person;
     status: 'connected' | 'connecting' | 'offline';
     children: ReactNode;
+    hideMobileProfile?: boolean;
 }) {
     const connection =
         status === 'connected' ? 'Terhubung' : status === 'connecting' ? 'Menghubungkan…' : 'Pembaruan manual';
@@ -24,7 +26,10 @@ export default function UserDock({
             <Link
                 href="/profile"
                 aria-label="Profil saya"
-                className="mt-1 flex min-w-0 items-center gap-2 rounded-xl border border-transparent px-2 py-1.5 hover:border-line hover:bg-raised"
+                className={
+                    'mt-1 min-w-0 items-center gap-2 rounded-xl border border-transparent px-2 py-1.5 hover:border-line hover:bg-raised ' +
+                    (hideMobileProfile ? 'hidden md:flex' : 'flex')
+                }
             >
                 <span className="relative shrink-0">
                     <Avatar person={user} />

@@ -230,11 +230,11 @@ export default function Conversation({
                     const el = event.currentTarget;
                     setBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 40);
                 }}
-                className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-7"
+                className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-4 md:px-6"
                 style={{ overflowAnchor: 'none' }}
             >
                 {more ? (
-                    <div className="mb-4 text-center">
+                    <div className="mb-4 shrink-0 text-center">
                         {historyChanged && (
                             <p role="status" className="hint mb-2 text-xs">
                                 Riwayat berubah. Muat ulang pesan sebelumnya untuk melihat perubahan.
@@ -245,23 +245,26 @@ export default function Conversation({
                         </button>
                     </div>
                 ) : (
-                    <div className="mb-5 border-b border-line pt-10 pb-6">
-                        <span className="mb-4 inline-grid size-14 place-items-center rounded-2xl bg-mint/10 text-mint">
-                            <Hash size={31} />
+                    <div className="mt-auto mb-2 shrink-0 border-b border-line pt-6 pb-5 md:pb-7">
+                        <span className="mb-4 inline-grid size-12 -rotate-6 place-items-center rounded-2xl rounded-bl-sm border border-mint/25 bg-mint/10 text-mint">
+                            <Hash size={26} aria-hidden />
                         </span>
-                        <h2 className="text-2xl font-extrabold tracking-tight wrap-anywhere">
+                        <h2 className="text-2xl font-extrabold tracking-tight text-balance wrap-anywhere md:text-3xl">
                             Selamat datang di #{channel.name}
                         </h2>
-                        <p className="hint mt-2 wrap-anywhere">
+                        <p className="hint mt-2 max-w-prose wrap-anywhere">
                             {channel.topic || 'Ini awal percakapan di kanal ini. Sapa teman-temanmu!'}
                         </p>
                     </div>
                 )}
-                <div role="log" aria-label="Pesan">
+                <div role="log" aria-label="Pesan" className="shrink-0">
                     {items.map((m) => {
                         const mine = m.author.id === user.id;
                         return (
-                            <article key={m.id} className="group relative flex gap-3 py-3">
+                            <article
+                                key={m.id}
+                                className="group relative -mx-2 flex gap-3 rounded-xl px-2 py-2.5 hover:bg-white/3 focus-within:bg-white/3"
+                            >
                                 <Avatar person={m.author} />
                                 <div className="min-w-0 flex-1">
                                     <div className="mb-1 flex flex-wrap items-baseline gap-x-2 sm:pr-48">
@@ -340,7 +343,7 @@ export default function Conversation({
                                                     ))}
                                                 </div>
                                             )}
-                                            <div className="flex flex-wrap sm:absolute sm:top-1 sm:right-0 sm:pointer-fine:opacity-0 sm:pointer-fine:group-focus-within:opacity-100 sm:pointer-fine:group-hover:opacity-100">
+                                            <div className="flex flex-wrap sm:absolute sm:top-0 sm:right-1 sm:rounded-lg sm:border sm:border-line sm:bg-panel sm:shadow-md sm:pointer-fine:opacity-0 sm:pointer-fine:group-focus-within:opacity-100 sm:pointer-fine:group-hover:opacity-100">
                                                 <button
                                                     aria-label="Tambah reaksi"
                                                     className="icon"
@@ -432,7 +435,7 @@ export default function Conversation({
                         ))}
                 </div>
             </div>
-            <div className="relative p-4 pt-2 md:p-6 md:pt-2">
+            <div className="relative shrink-0 px-3 pt-2 pb-3 md:px-5 md:pb-4">
                 {replyTo && (
                     <div className="mb-2 flex items-center gap-2 rounded-xl bg-raised px-3 py-1 text-xs">
                         <Reply size={16} className="shrink-0 text-mint" />
@@ -465,13 +468,13 @@ export default function Conversation({
                         </button>
                     </div>
                 )}
-                <div className="flex items-end gap-3 rounded-2xl border border-line bg-raised p-2.5 pl-4 focus-within:border-mint/65">
+                <div className="flex items-end gap-2 rounded-2xl border border-line bg-raised p-2 pl-4 shadow-sm focus-within:border-mint/65">
                     <textarea
                         ref={composer}
                         rows={1}
                         aria-label="Tulis pesan"
                         maxLength={4000}
-                        className="max-h-36 min-h-10 flex-1 resize-none py-2 text-base outline-none placeholder:text-muted md:text-sm [field-sizing:content]"
+                        className="max-h-36 min-h-10 min-w-0 flex-1 resize-none py-2 text-base outline-none placeholder:text-muted md:text-sm [field-sizing:content]"
                         placeholder={'Kirim pesan ke #' + channel.name}
                         value={draft}
                         onChange={(e) => {

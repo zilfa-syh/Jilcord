@@ -10,14 +10,20 @@ const viteHost = CODESPACE_NAME && GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN ? fo
 
 export default defineConfig(({ isSsrBuild }) => ({
     lint: {
-        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**'],
+        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'referesi-ui/**'],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
     },
     fmt: {
         printWidth: 120,
         tabWidth: 4,
         singleQuote: true,
-        ignorePatterns: ['**/*.md', 'resources/views/**'],
+        ignorePatterns: [
+            '**/*.md',
+            'resources/views/**',
+            'referesi-ui/**',
+            'skills-lock.json',
+            '.playwright/cli.config.json',
+        ],
     },
     plugins: lazyPlugins(() => [
         laravel({

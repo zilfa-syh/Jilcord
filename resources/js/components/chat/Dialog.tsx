@@ -149,8 +149,12 @@ export default function Dialog({ invite, panel, open, workspace, online }: Props
     }
     useEffect(() => {
         const dialog = ref.current;
+        const trigger = document.activeElement;
         dialog?.showModal();
-        return () => dialog?.close();
+        return () => {
+            dialog?.close();
+            if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+        };
     }, []);
     function confirmAction(label: string, url: string, role?: string, method: 'delete' | 'patch' | 'post' = 'delete') {
         if (!window.confirm(label + '?')) return;
