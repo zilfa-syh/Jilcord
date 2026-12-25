@@ -23,6 +23,20 @@ Jilcord adalah aplikasi komunikasi komunitas berbasis web. Anggota dapat berdisk
 - **Data** — SQLite untuk instalasi sederhana atau PostgreSQL 17 melalui Docker Compose.
 - **Komunikasi** — Laravel Echo dan Reverb untuk WebSocket, WebRTC untuk suara antarbrowser, serta LiveKit opsional untuk media kanal dan grup.
 
+## Deploy ke VPS
+
+Untuk VPS Linux dengan Docker Engine dan Docker Compose, pilih perintah sesuai pengaturan DNS:
+
+```bash
+# Domain diarahkan ke IP VPS, HTTPS dikelola Caddy
+bash deploy.sh domain chat.example.com
+
+# Atau gunakan named tunnel dari Cloudflare
+bash deploy.sh tunnel chat.example.com
+```
+
+Keduanya membangun aplikasi, menyiapkan PostgreSQL, menjalankan migrasi, dan memulai worker serta Reverb. Setelah mengambil revisi baru, jalankan `bash deploy.sh update`. Konfigurasi token, email produksi, backup dan pemulihan tersedia di [panduan deploy VPS](docs/deploy.md).
+
 ## Instalasi
 
 Siapkan Git, Go 1.27.5 atau terbaru, Node.js 24, npm, dan OpenSSL untuk membuat kunci Reverb. Perintah di bawah menggunakan Bash. Untuk PostgreSQL lokal, siapkan juga Docker Compose.

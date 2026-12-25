@@ -26,8 +26,10 @@ import (
 )
 
 func Options() laravel.Options {
+	var ingressProxies []string
 	return laravel.Options{
 		Configure: func(cfg *config.Config, env *config.Env) {
+			ingressProxies = env.List("TRUSTED_PROXIES")
 			name, domain := env.String("CODESPACE_NAME", ""), env.String("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "")
 			if cfg.App.Env == config.Local && name != "" && domain != "" && (cfg.App.URL == "http://localhost:8000" || cfg.App.URL == "http://localhost") {
 				cfg.App.URL = fmt.Sprintf("https://%s-%d.%s", name, cfg.Server.Port, domain)
@@ -39,7 +41,7 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
-			m.Proxies = []string{"127.0.0.1/32", "::1/128"}
+			m.Proxies = append([]string{"127.0.0.1/32", "::1/128"}, ingressProxies...)
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{

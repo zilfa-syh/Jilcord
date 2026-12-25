@@ -1,0 +1,137 @@
+name: jilcord-prod
+
+x-jilcord: &jilcord
+    image: jilcord-app:local
+    restart: unless-stopped
+    stop_grace_period: 35s
+    environment:
+        APP_NAME: Jilcord
+        APP_ENV: production
+        APP_DEBUG: 'false'
+        APP_KEY: ${APP_KEY:?Set APP_KEY}
+        APP_URL: https://${PUBLIC_HOST:?Set PUBLIC_HOST}
+        SERVER_HOST: 0.0.0.0
+        SERVER_PORT: 8000
+        TRUSTED_PROXIES: 172.30.82.2/32
+        DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+        SESSION_DRIVER: database
+        SESSION_SECURE_COOKIE: 'true'
+        CACHE_STORE: database
+        QUEUE_CONNECTION: database
+        BROADCAST_CONNECTION: reverb
+        REVERB_APP_ID: ${REVERB_APP_ID:-jilcord}
+        REVERB_APP_KEY: ${REVERB_APP_KEY:?Set REVERB_APP_KEY}
+        REVERB_APP_SECRET: ${REVERB_APP_SECRET:?Set REVERB_APP_SECRET}
+        REVERB_HOST: reverb
+        REVERB_PORT: 8080
+        REVERB_SCHEME: http
+        REVERB_APP_ALLOWED_ORIGINS: ${PUBLIC_HOST}
+        MAIL_MAILER: ${MAIL_MAILER:-log}
+        MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}
+        MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Jilcord}
+        RESEND_API_KEY: ${RESEND_API_KEY:-}
+        STUN_URLS: ${STUN_URLS:-}
+        TURN_URLS: ${TURN_URLS:-}
+        TURN_AUTH_SECRET: ${TURN_AUTH_SECRET:-}
+        LIVEKIT_URL: ${LIVEKIT_URL:-}
+        LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+        LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+    networks: [backend]
+    volumes:
+        - app_storage:/app/storage
+    depends_on:
+        postgres:
+            condition: service_healthy
+
+services:
+    postgres:
+        image: postgres:17-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_USER: ${POSTGRES_USER:-jilcord}
+            POSTGRES_DB: ${POSTGRES_DB:-jilcord}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+        networks: [backend]
+        volumes:
+            - postgres_data:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+            interval: 5s
+            timeout: 3s
+            retries: 20
+
+    app:
+        <<: *jilcord
+        build:
+            context: ..
+            dockerfile: deploy/Dockerfile
+            args:
+                VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:?Set REVERB_APP_KEY}
+        networks: [backend, edge]
+        healthcheck:
+            test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8000/up']
+            interval: 10s
+            timeout: 3s
+            retries: 6
+
+    queue:
+        <<: *jilcord
+        command: ['queue:work', '--sleep=1']
+
+    reverb:
+        <<: *jilcord
+        command: ['reverb:start', '--host=0.0.0.0', '--port=8080']
+
+    caddy:
+        image: caddy:2-alpine
+        profiles: [domain]
+        restart: unless-stopped
+        environment:
+            PUBLIC_HOST: ${PUBLIC_HOST}
+        ports:
+            - '80:80'
+            - '443:443'
+            - '443:443/udp'
+        networks:
+            edge:
+                ipv4_address: 172.30.82.2
+        volumes:
+            - ./Caddyfile:/etc/caddy/Caddyfile:ro
+            - caddy_data:/data
+            - caddy_config:/config
+        depends_on:
+            app:
+                condition: service_healthy
+
+    cloudflared:
+        image: cloudflare/cloudflared:2026.12.2
+        profiles: [tunnel]
+        restart: unless-stopped
+        command: ['tunnel', '--no-autoupdate', '--metrics', '127.0.0.1:2000', 'run']
+        healthcheck:
+            test: ['CMD', 'cloudflared', 'tunnel', '--metrics', '127.0.0.1:2000', 'ready']
+            interval: 10s
+            timeout: 5s
+            retries: 12
+        environment:
+            TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+        networks:
+            edge:
+                ipv4_address: 172.30.82.2
+        depends_on:
+            app:
+                condition: service_healthy
+
+networks:
+    backend:
+    edge:
+        ipam:
+            config:
+                - subnet: 172.30.82.0/24
+                  ip_range: 172.30.82.128/25
+
+volumes:
+    postgres_data:
+    app_storage:
+    caddy_data:
+    caddy_config:
